@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Si Cepat QR - SMPN 100 JKT</title>
+    <script src="https://cdn.tailwindcss.com">
+    </script>
+    <script src="https://unpkg.com/@phosphor-icons/web">
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Upload button inside input */
+        .input-with-btn {
+            position: relative;
+        }
+        .input-with-btn input[type="url"] {
+            padding-right: 50px;
+        }
+        .input-with-btn .upload-btn {
+            position: absolute;
+            right: 4px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 5;
+        }
+
+        /* Name manage button inside select container */
+        .select-with-manage {
+            position: relative;
+        }
+        .select-with-manage select {
+            padding-right: 40px;
+            appearance: auto;
+        }
+        .select-with-manage .manage-btn {
+            position: absolute;
+            right: 6px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 5;
+            pointer-events: auto;
+        }
+
+        /* Image preview */
+        .img-preview-thumb {
+            max-width: 120px;
+            max-height: 90px;
+            border-radius: 8px;
+            object-fit: cover;
+            border: 2px solid #e5e7eb;
+        }
+
+        /* Modal overlay */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-overlay.active {
+            display: flex;
+        }
+        .modal-content {
+            background: #fff;
+            border-radius: 16px;
+            padding: 24px;
+            width: 90%;
+            max-width: 480px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="text-gray-800 h-screen flex flex-col">
+
+    <!-- OVERLAY LOADING -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-white/80 z-50 hidden flex-col items-center justify-center">
+        <div class="loader" style="width: 50px; height: 50px; border-width: 5px;"></div>
+        <p class="mt-4 font-semibold text-blue-600">Memproses Data...</p>
+    </div>
+
+    <!-- MODAL MANAGE NAMA GURU/STAFF -->
+    <div id="nameManageModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="flex items-center justify-between mb-5">
+                <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                    <i class="ph ph-users text-blue-600 text-xl"></i> Kelola Daftar Nama
+                </h3>
+                <button onclick="closeNameModal()" class="text-gray-400 hover:text-gray-600 transition p-1 rounded-full hover:bg-gray-100">
+                    <i class="ph ph-x text-xl"></i>
+                </button>
+            </div>
+            <!-- Add new name -->
+            <div class="flex gap-2 mb-4">
+                <input type="text" id="newNameInput" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-blue-500 focus:border-blue-500 text-sm" placeholder="Tambah nama baru...">
+                <button onclick="addNameToList()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1">
+                    <i class="ph ph-plus"></i> Tambah
+                </button>
+            </div>
+            <!-- Name list -->
+            <div class="border border-gray-200 rounded-lg divide-y divide-gray-100 max-h-64 overflow-y-auto" id="nameListContainer">
+                <!-- populated by JS -->
+            </div>
+            <div class="mt-4 flex justify-between items-center">
+                <button onclick="resetNameList()" class="text-red-500 hover:text-red-700 text-sm font-medium flex items-center gap-1 transition">
+                    <i class="ph ph-arrows-counter-clockwise"></i> Reset ke Default
+                </button>
+                <span class="text-xs text-gray-400" id="nameCountLabel">0 nama</span>
+            </div>
+            <div class="mt-4 pt-3 border-t flex justify-end">
+                <button onclick="closeNameModal()" class="bg-slate-700 hover:bg-slate-800 text-white px-6 py-2 rounded-lg text-sm font-medium transition">Selesai</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- HALAMAN LOGIN -->
+    <div id="loginPage" class="flex-1 flex items-center justify-center p-4">
+        <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md">
+            <div class="text-center mb-8">
+                <div class="bg-blue-100 text-blue-600 p-4 rounded-full inline-block mb-4">
+                    <i class="ph ph-qr-code text-4xl"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-gray-900">Si Cepat QR</h1>
+                <p class="text-sm text-gray-500">Sistem Permintaan Barang Habis Pakai<br>SMP Negeri 100 Jakarta</p>
+            </div>
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Username</label>
+                    <input type="text" id="username" class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-blue-500 focus:border-blue-500" required placeholder="Masukan Username">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Password</label>
+                    <input type="password" id="password" class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-blue-500 focus:border-blue-500" required placeholder="Masukan Password">
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition">Masuk</button>
+            </form>
+            <p id="loginError" class="mt-4 text-sm text-red-600 text-center hidden">Username atau password salah.</p>
+        </div>
+    </div>
+
+    <!-- HALAMAN UTAMA (APP) -->
+    <div id="appPage" class="hidden flex-1 flex flex-col md:flex-row overflow-hidden">
+
+        <!-- Sidebar Navigation -->
+        <aside class="w-full md:w-64 bg-slate-900 text-white flex flex-col shadow-xl flex-shrink-0 z-10">
+            <div class="p-6 text-center border-b border-slate-800">
+                <i class="ph ph-qr-code text-3xl text-blue-400 mb-2 inline-block"></i>
+                <h2 class="text-xl font-bold">Si Cepat QR</h2>
+                <p class="text-xs text-slate-400 mt-1" id="ui-school-name">SMPN 100 Jakarta</p>
+            </div>
+            <nav class="flex-1 p-4 space-y-2 overflow-y-auto">
+                <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-left rounded-lg bg-blue-600 text-white transition">
+                    <i class="ph ph-squares-four text-xl"></i> Beranda
+                </button>
+                <button onclick="switchTab('permintaan')" id="nav-permintaan" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-left rounded-lg text-slate-300 hover:bg-slate-800 transition">
+                    <i class="ph ph-hand-pointing text-xl"></i> Permintaan
+                </button>
+                <button onclick="switchTab('stok')" id="nav-stok" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-left rounded-lg text-slate-300 hover:bg-slate-800 transition">
+                    <i class="ph ph-stack text-xl"></i> Data Stok
+                </button>
+                <button onclick="switchTab('penerimaan')" id="nav-penerimaan" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-left rounded-lg text-slate-300 hover:bg-slate-800 transition">
+                    <i class="ph ph-download-simple text-xl"></i> Penerimaan
+                </button>
+                <button onclick="switchTab('pengaturan')" id="nav-pengaturan" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-left rounded-lg text-slate-300 hover:bg-slate-800 transition">
+                    <i class="ph ph-gear text-xl"></i> Pengaturan
+                </button>
+            </nav>
+            <div class="p-4 border-t border-slate-800">
+                <button onclick="logout()" class="w-full flex items-center justify-center gap-2 px-4 py-2 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg transition">
+                    <i class="ph ph-sign-out"></i> Keluar
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 overflow-y-auto p-4 md:p-8 relative bg-gray-50">
+
+            <!-- Notifikasi -->
+            <div id="notification" class="hidden absolute top-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg z-50 flex items-center gap-3 transition-opacity">
+                <i class="ph ph-check-circle text-xl"></i>
+                <span id="notifMsg">Berhasil!</span>
+            </div>
+
+            <!-- TAB: BERANDA -->
+            <section id="tab-dashboard" class="tab-content active space-y-6">
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-800">Beranda / Dashboard</h2>
+                    <p class="text-gray-500 text-sm">Ringkasan inventaris dan permintaan saat ini.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                        <div class="bg-blue-100 p-4 rounded-lg text-blue-600"><i class="ph ph-package text-3xl"></i></div>
+                        <div>
+                            <p class="text-sm text-gray-500 font-medium">Total Jenis Barang</p>
+                            <h3 class="text-2xl font-bold text-gray-800" id="dash-jenis">0</h3>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                        <div class="bg-amber-100 p-4 rounded-lg text-amber-600"><i class="ph ph-files text-3xl"></i></div>
+                        <div>
+                            <p class="text-sm text-gray-500 font-medium">Total Permintaan</p>
+                            <h3 class="text-2xl font-bold text-gray-800" id="dash-minta">0</h3>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                        <div class="bg-green-100 p-4 rounded-lg text-green-600"><i class="ph ph-money text-3xl"></i></div>
+                        <div>
+                            <p class="text-sm text-gray-500 font-medium">Total Nilai Aset</p>
+                            <h3 class="text-2xl font-bold text-gray-800" id="dash-nilai">Rp 0</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mt-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Informasi Sistem</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                        <div class="flex justify-between border-b pb-2">
+                            <span class="text-gray-500">Nama Sekolah:</span>
+                            <span class="font-medium text-gray-800" id="info-sekolah">-</span>
+                        </div>
+                        <div class="flex justify-between border-b pb-2">
+                            <span class="text-gray-500">Tahun Anggaran:</span>
+                            <span class="font-medium text-gray-800" id="info-tahun">-</span>
+                        </div>
+                        <div class="flex justify-between border-b pb-2">
+                            <span class="text-gray-500">Kepala Sekolah:</span>
+                            <span class="font-medium text-gray-800" id="info-kepsek">-</span>
+                        </div>
+                        <div class="flex justify-between border-b pb-2">
+                            <span class="text-gray-500">Pengurus Barang:</span>
+                            <span class="font-medium text-gray-800" id="info-pengurus">-</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: PERMINTAAN -->
+            <section id="tab-permintaan" class="tab-content space-y-6">
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-800">Form Permintaan Barang</h2>
+                    <p class="text-gray-500 text-sm">Isi form ini untuk meminta barang habis pakai.</p>
+                </div>
+
+                <!-- Pesan jika stok kosong -->
+                <div id="stok-kosong-warning" class="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-lg hidden">
+                    <i class="ph ph-warning-circle inline mr-2"></i> Belum ada barang dalam stok. Silakan tambahkan melalui menu <strong>Penerimaan</strong> terlebih dahulu.
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                    <form id="formPermintaan" class="space-y-5">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Jabatan Pemohon</label>
+                                <select id="req-jabatan" required class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 bg-white">
+                                    <option value="">Pilih Jabatan</option>
+                                    <option value="Guru">Guru</option>
+                                    <option value="Staff Tata Usaha">Staff Tata Usaha</option>
+                                </select>
+                            </div>
+                            <div class="select-with-manage">
+                                <label class="block text-sm font-medium text-gray-700">Nama Guru / Staff</label>
+                                <div class="relative mt-1">
+                                    <select id="req-nama" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 bg-white appearance-auto pr-10">
+                                        <option value="">Pilih Nama</option>
+                                    </select>
+                                    <button type="button" onclick="openNameModal()" title="Kelola Daftar Nama" class="manage-btn bg-white hover:bg-blue-50 text-blue-600 border border-gray-300 hover:border-blue-400 rounded-md px-2 py-1 transition text-xs flex items-center gap-1 font-medium shadow-sm">
+                                        <i class="ph ph-pencil-simple text-sm"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Nama Barang</label>
+                                <select id="req-barang" required onchange="autoFillSatuan('req')" class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 bg-white">
+                                    <option value="">Pilih Barang</option>
+                                    <option value="__BELUM_TERSEDIA__" disabled class="text-gray-400 italic">Barang Belum Tersedia</option>
+                                </select>
+                            </div>
+                            <div class="flex gap-4">
+                                <div class="w-1/2">
+                                    <label class="block text-sm font-medium text-gray-700">Quantity (Qty)</label>
+                                    <input type="number" id="req-qty" required min="1" class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                                <div class="w-1/2">
+                                    <label class="block text-sm font-medium text-gray-700">Satuan</label>
+                                    <input type="text" id="req-satuan" readonly class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white text-gray-500">
+                                </div>
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-gray-700">Keperluan</label>
+                                <textarea id="req-keperluan" required rows="2" class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: Untuk keperluan ujian sekolah"></textarea>
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-gray-700">Bukti Penyerahan (Link / Upload Gambar)</label>
+                                <div class="input-with-btn mt-1">
+                                    <input type="url" id="req-bukti" class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-blue-500 focus:border-blue-500" placeholder="https://... atau upload gambar">
+                                    <button type="button" onclick="triggerFileUpload()" title="Upload Gambar" class="upload-btn bg-blue-500 hover:bg-blue-600 text-white rounded-md px-3 py-1.5 transition text-xs font-medium flex items-center gap-1 shadow-sm">
+                                        <i class="ph ph-upload-simple"></i> Upload
+                                    </button>
+                                </div>
+                                <input type="file" id="req-file-upload" accept="image/*" class="hidden" onchange="handleFileSelect(event)">
+                                <!-- Preview area -->
+                                <div id="file-preview-container" class="mt-2 hidden flex items-center gap-3 bg-blue-50 border border-blue-200 rounded-lg p-2">
+                                    <img id="file-preview-img" src="" alt="Preview" class="img-preview-thumb">
+                                    <div class="flex-1 min-w-0">
+                                        <p id="file-preview-name" class="text-sm font-medium text-gray-700 truncate"></p>
+                                        <p id="file-preview-size" class="text-xs text-gray-500"></p>
+                                    </div>
+                                    <button type="button" onclick="clearFilePreview()" class="text-red-500 hover:text-red-700 p-1 rounded-full hover:bg-red-50 transition" title="Hapus gambar">
+                                        <i class="ph ph-x-circle text-lg"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex justify-end pt-4 border-t">
+                            <button type="submit" id="btn-permintaan" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-6 rounded-lg transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                                Kirim Permintaan
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- TAB: STOK -->
+            <section id="tab-stok" class="tab-content space-y-6">
+                <div class="flex flex-col md:flex-row md:justify-between md:items-end gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-800">Data Stok</h2>
+                        <p class="text-gray-500 text-sm">Daftar stok otomatis terhitung berdasarkan penerimaan & permintaan.</p>
+                    </div>
+                    <button onclick="refreshData()" class="flex items-center gap-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-2 rounded-lg transition text-sm font-medium">
+                        <i class="ph ph-arrows-clockwise"></i> Segarkan Data
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm whitespace-nowrap">
+                            <thead class="bg-gray-50 text-gray-600 border-b border-gray-200">
+                                <tr>
+                                    <th class="px-6 py-4 font-semibold">Kode</th>
+                                    <th class="px-6 py-4 font-semibold">Nama Barang</th>
+                                    <th class="px-6 py-4 font-semibold">Kategori</th>
+                                    <th class="px-6 py-4 font-semibold text-center">Stok Min</th>
+                                    <th class="px-6 py-4 font-semibold text-center">Saldo Qty</th>
+                                    <th class="px-6 py-4 font-semibold text-right">Harga Rata2</th>
+                                    <th class="px-6 py-4 font-semibold text-right">Saldo Nilai</th>
+                                </tr>
+                            </thead>
+                            <tbody id="stok-tbody" class="divide-y divide-gray-100"></tbody>
+                        </table>
+                        <div id="stok-kosong" class="text-center py-8 text-gray-500 hidden">
+                            <i class="ph ph-package text-4xl mb-2"></i>
+                            <p>Belum ada data stok.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: PENERIMAAN -->
+            <section id="tab-penerimaan" class="tab-content space-y-6">
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-800">Form Penerimaan Barang</h2>
+                    <p class="text-gray-500 text-sm">Catat barang masuk dari supplier. Stok dan harga rata-rata akan dihitung otomatis.</p>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                    <form id="formPenerimaan" class="space-y-5">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Tanggal Penerimaan</label>
+                                <input type="date" id="in-tanggal" required class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">No Dokumen / Faktur</label>
+                                <input type="text" id="in-dokumen" required class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Sumber / Supplier</label>
+                                <input type="text" id="in-sumber" required class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div class="flex gap-4">
+                                <div class="w-1/3">
+                                    <label class="block text-sm font-medium text-gray-700">Kode Barang</label>
+                                    <input type="text" id="in-kode" required class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-blue-500 focus:border-blue-500 uppercase" placeholder="B001" oninput="autoFillNamaBarang()">
+                                </div>
+                                <div class="w-2/3">
+                                    <label class="block text-sm font-medium text-gray-700">Nama Barang</label>
+                                    <input type="text" id="in-nama" required class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-blue-500 focus:border-blue-500" placeholder="Ketik nama...">
+                                </div>
+                            </div>
+                            <div class="flex gap-4">
+                                <div class="w-1/2">
+                                    <label class="block text-sm font-medium text-gray-700">Quantity Masuk</label>
+                                    <input type="number" id="in-qty" required min="1" class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-blue-500 focus:border-blue-500" oninput="calcTotalNilai()">
+                                </div>
+                                <div class="w-1/2">
+                                    <label class="block text-sm font-medium text-gray-700">Harga Satuan (Rp)</label>
+                                    <input type="number" id="in-harga" required min="0" class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-blue-500 focus:border-blue-500" oninput="calcTotalNilai()">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Total Nilai (Otomatis)</label>
+                                <input type="text" id="in-total" readonly class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white text-gray-600 font-semibold">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-gray-700">Keterangan Tambahan</label>
+                                <textarea id="in-keterangan" rows="2" class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-blue-500 focus:border-blue-500" placeholder="Catatan..."></textarea>
+                            </div>
+                        </div>
+                        <div class="flex justify-end pt-4 border-t">
+                            <button type="submit" class="bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-6 rounded-lg transition shadow-sm">Simpan Penerimaan</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- TAB: PENGATURAN -->
+            <section id="tab-pengaturan" class="tab-content space-y-6">
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-800">Pengaturan Instansi</h2>
+                    <p class="text-gray-500 text-sm">Atur data pokok sekolah untuk keperluan laporan.</p>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 max-w-2xl">
+                    <form id="formPengaturan" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Nama Sekolah</label>
+                            <input type="text" id="set-sekolah" class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">NPSN</label>
+                            <input type="text" id="set-npsn" class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Alamat</label>
+                            <textarea id="set-alamat" rows="2" class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Nama Kepala Sekolah</label>
+                            <input type="text" id="set-kepsek" class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Nama Pengurus Barang</label>
+                            <input type="text" id="set-pengurus" class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Tahun Anggaran</label>
+                            <input type="text" id="set-tahun" class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg bg-white">
+                        </div>
+                        <div class="pt-4 border-t flex justify-end">
+                            <button type="submit" class="bg-slate-800 hover:bg-slate-900 text-white font-medium py-2 px-6 rounded-lg transition">Simpan Pengaturan</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+<script>
+    const isGAS = typeof google !== 'undefined' && google.script;
+
+    const DEFAULT_NAME_LIST = [
+        'Suhaya, S.Pd.',
+        'Dudih Risnawandi, M.Hum.',
+        'Eva Silvia, S.Pd.',
+        'Pibri Anggraeni, S.Pd.',
+        'Munawariyati, S.Pd.',
+        'Rahmat Budi Ismoyo, S.Pd.',
+        'Yuyun Wulandari, S.Pd.',
+        'Tito Panji Kurniawan, S.Pd.',
+        'Ryan Zeini Rohidin, S.Ag.',
+        'Iman Hilmanuddin, M.Pd.',
+        'Eggi Regiana, S.Pd.',
+        'Sri Minasih, S.E.',
+        'Muhammad Ihwan Andi Praja, S.Kom.',
+        'Sarny Fusvita Sari Silaban, S.Pd.',
+        'Fredy Hilman, S.Pd.',
+        'Reni Desriyenti, S.Pd.',
+        'Sumarni, S.Pd.',
+        'Welly Irmala, M.Pd.',
+        "Siti Rufa'idah, A.Md.S.I.Ak.",
+        'Sri Wahyuningsih',
+        'Mohammad Solihin',
+        'Imam Muheni',
+        'Vania Damayanti',
+        'Dachliana',
+        'Abdul Wahab',
+        'Noerrachma Aulia'
+    ];
+
+    const STORAGE_KEY_NAMES = 'sicepat_qr_nama_list';
+    const LOGIN_KEY = 'isLoggedIn';
+
+    function getStoredNames() {
+        try {
+            const stored = localStorage.getItem(STORAGE_KEY_NAMES);
+            if (stored) {
+                const parsed = JSON.parse(stored);
+                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+            }
+        } catch (e) {
+        }
+        return [...DEFAULT_NAME_LIST];
+    }
+
+    function saveNamesToStorage(namesArray) {
+        try {
+            localStorage.setItem(STORAGE_KEY_NAMES, JSON.stringify(namesArray));
+        } catch (e) {
+        }
+    }
+
+    let currentNameList = getStoredNames();
+
+    function populateNameDropdown() {
+        const select = document.getElementById('req-nama');
+        const currentVal = select.value;
+        select.innerHTML = '<option value="">Pilih Nama</option>';
+        currentNameList.forEach(name => {
+            const opt = document.createElement('option');
+            opt.value = name;
+            opt.textContent = name;
+            select.appendChild(opt);
+        });
+        if (currentNameList.includes(currentVal)) {
+            select.value = currentVal;
+        }
+    }
+
+    function openNameModal() {
+        document.getElementById('nameManageModal').classList.add('active');
+        renderNameListInModal();
+        document.getElementById('newNameInput').value = '';
+        document.getElementById('newNameInput').focus();
+    }
+
+    function closeNameModal() {
+        document.getElementById('nameManageModal').classList.remove('active');
+        populateNameDropdown();
+    }
+
+    function renderNameListInModal() {
+        const container = document.getElementById('nameListContainer');
+        const countLabel = document.getElementById('nameCountLabel');
+        container.innerHTML = '';
+        if (currentNameList.length === 0) {
+            container.innerHTML =
+                '<div class="p-6 text-center text-gray-400 text-sm">Belum ada nama dalam daftar.</div>';
+        } else {
+            currentNameList.forEach((name, index) => {
+                const row = document.createElement('div');
+                row.className =
+                    'flex items-center justify-between px-4 py-2.5 hover:bg-gray-50 transition';
+                row.innerHTML = `
+                    <span class="text-sm text-gray-800 truncate flex-1 mr-2">${escapeHTML(name)}</span>
+                    <button onclick="deleteNameFromList(${index})" class="text-red-400 hover:text-red-600 hover:bg-red-50 p-1.5 rounded-full transition flex-shrink-0" title="Hapus nama">
+                        <i class="ph ph-trash text-sm"></i>
+                    </button>
+                `;
+                container.appendChild(row);
+            });
+        }
+        countLabel.textContent = currentNameList.length + ' nama';
+    }
+
+    function escapeHTML(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    function addNameToList() {
+        const input = document.getElementById('newNameInput');
+        const newName = input.value.trim();
+        if (!newName) {
+            alert('Silakan ketik nama terlebih dahulu.');
+            return;
+        }
+        if (currentNameList.includes(newName)) {
+            alert('Nama tersebut sudah ada dalam daftar.');
+            return;
+        }
+        currentNameList.push(newName);
+        currentNameList.sort((a, b) => a.localeCompare(b, 'id'));
+        saveNamesToStorage(currentNameList);
+        renderNameListInModal();
+        input.value = '';
+        input.focus();
+    }
+
+    function deleteNameFromList(index) {
+        if (confirm('Hapus nama "' + currentNameList[index] + '" dari daftar?')) {
+            currentNameList.splice(index, 1);
+            saveNamesToStorage(currentNameList);
+            renderNameListInModal();
+            populateNameDropdown();
+        }
+    }
+
+    function resetNameList() {
+        if (confirm('Reset daftar nama ke default? Semua perubahan akan hilang.')) {
+            currentNameList = [...DEFAULT_NAME_LIST];
+            saveNamesToStorage(currentNameList);
+            renderNameListInModal();
+            populateNameDropdown();
+        }
+    }
+
+    let uploadedFileData = null;
+
+    function triggerFileUpload() {
+        document.getElementById('req-file-upload').click();
+    }
+
+    function handleFileSelect(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        if (!file.type.startsWith('image/')) {
+            alert('Hanya file gambar yang diizinkan (JPG, PNG, GIF, dll).');
+            event.target.value = '';
+            return;
+        }
+
+        if (file.size > 50 * 1024 * 1024) {
+            alert('Ukuran file maksimal 50 MB.');
+            event.target.value = '';
+            return;
+        }
+
+        const objectURL = URL.createObjectURL(file);
+        const reader = new FileReader();
+
+        reader.onload = function(e) {
+            uploadedFileData = {
+                name: file.name,
+                size: file.size,
+                type: file.type,
+                base64: e.target.result,
+                objectURL: objectURL
+            };
+            showFilePreview(objectURL, file.name, file.size);
+        };
+
+        reader.readAsDataURL(file);
+    }
+
+    function showFilePreview(objectURL, fileName, fileSize) {
+        const container = document.getElementById('file-preview-container');
+        const img = document.getElementById('file-preview-img');
+        const nameEl = document.getElementById('file-preview-name');
+        const sizeEl = document.getElementById('file-preview-size');
+
+        img.src = objectURL;
+        nameEl.textContent = fileName;
+        sizeEl.textContent = formatFileSize(fileSize);
+        container.classList.remove('hidden');
+
+        const urlInput = document.getElementById('req-bukti');
+        if (!urlInput.value || urlInput.value === '') {
+            urlInput.placeholder = 'Gambar telah diupload: ' + fileName;
+        }
+    }
+
+    function clearFilePreview() {
+        const container = document.getElementById('file-preview-container');
+        const img = document.getElementById('file-preview-img');
+        const fileInput = document.getElementById('req-file-upload');
+        const urlInput = document.getElementById('req-bukti');
+
+        if (uploadedFileData && uploadedFileData.objectURL) {
+            URL.revokeObjectURL(uploadedFileData.objectURL);
+        }
+        uploadedFileData = null;
+        img.src = '';
+        container.classList.add('hidden');
+        fileInput.value = '';
+        urlInput.placeholder = 'https://... atau upload gambar';
+    }
+
+    function formatFileSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / 1048576).toFixed(1) + ' MB';
+    }
+
+    let mockData = {
+        stok: [
+            ['Kode_Barang', 'Nama_Barang', 'Kategori', 'Satuan', 'Stok_Minimum', 'Saldo_Qty', 'Harga_Rata2',
+                'Saldo_Nilai'
+            ]
+        ],
+        pengaturan: [
+            ['Parameter', 'Nilai'],
+            ['Nama_Sekolah', 'SMP Negeri 100 Jakarta'],
+            ['NPSN', '20101558'],
+            ['Alamat', 'Jl. Merdeka Belajar No. 100, Jakarta Barat'],
+            ['Nama_Kepala_Sekolah', 'Budi Santoso, M.Pd.'],
+            ['Nama_Pengurus_Barang', 'Andi Wirawan, S.E.'],
+            ['Tahun_Anggaran', '2026']
+        ],
+        totalBarang: 0,
+        totalNilaiAset: 0,
+        totalPermintaan: 0
+    };
+
+    const formatRp = (angka) => {
+        return new Intl.NumberFormat('id-ID', {
+            style: 'currency',
+            currency: 'IDR',
+            minimumFractionDigits: 0
+        }).format(angka || 0);
+    };
+
+    function callBackend(funcName, ...args) {
+        return new Promise((resolve, reject) => {
+            showLoading(true);
+            if (isGAS) {
+                google.script.run
+                    .withSuccessHandler(res => { showLoading(false); resolve(res); })
+                    .withFailureHandler(err => { showLoading(false); reject(err); })
+                [funcName](...args);
+            } else {
+                setTimeout(() => {
+                    showLoading(false);
+                    try {
+                        if (funcName === 'loginAplikasi') {
+                            if (args[0] === 'Admin' && args[1] === 'Admin') resolve({ success: true });
+                            else resolve({ success: false, message: 'Username / Password Salah!' });
+                        } else if (funcName === 'getAppInitData') resolve(mockData);
+                        else if (funcName === 'simpanPenerimaan' || funcName === 'simpanPermintaan' ||
+                            funcName === 'simpanPengaturan') resolve({ success: true,
+                            message: 'Simulasi sukses (Mock).' });
+                        else resolve({});
+                    } catch (e) { reject(e); }
+                }, 800);
+            }
+        });
+    }
+
+    let appData = { stok: [], pengaturan: {} };
+
+    const loginPage = document.getElementById('loginPage');
+    const appPage = document.getElementById('appPage');
+    const loginError = document.getElementById('loginError');
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const u = document.getElementById('username').value;
+        const p = document.getElementById('password').value;
+
+        try {
+            const res = await callBackend('loginAplikasi', u, p);
+            if (res.success) {
+                loginPage.classList.add('hidden');
+                appPage.classList.remove('hidden');
+                appPage.classList.add('flex');
+                localStorage.setItem(LOGIN_KEY, 'true');
+                document.getElementById('in-tanggal').valueAsDate = new Date();
+                await refreshData();
+            } else {
+                loginError.classList.remove('hidden');
+            }
+        } catch (err) {
+            alert("Gagal koneksi ke server.");
+        }
+    });
+
+    function logout() {
+        appPage.classList.add('hidden');
+        appPage.classList.remove('flex');
+        loginPage.classList.remove('hidden');
+        document.getElementById('loginForm').reset();
+        loginError.classList.add('hidden');
+        localStorage.removeItem(LOGIN_KEY);
+        clearFilePreview();
+    }
+
+    function checkAutoLogin() {
+        if (localStorage.getItem(LOGIN_KEY) === 'true') {
+            loginPage.classList.add('hidden');
+            appPage.classList.remove('hidden');
+            appPage.classList.add('flex');
+            document.getElementById('in-tanggal').valueAsDate = new Date();
+            refreshData();
+        }
+    }
+
+    async function refreshData() {
+        try {
+            const data = await callBackend('getAppInitData');
+
+            appData.stok = [];
+            if (data.stok && data.stok.length > 1) {
+                const headers = data.stok[0];
+                for (let i = 1; i < data.stok.length; i++) {
+                    let row = data.stok[i];
+                    let obj = {};
+                    headers.forEach((h, idx) => obj[h] = row[idx]);
+                    appData.stok.push(obj);
+                }
+            }
+
+            appData.pengaturan = {};
+            if (data.pengaturan && data.pengaturan.length > 1) {
+                for (let i = 1; i < data.pengaturan.length; i++) {
+                    appData.pengaturan[data.pengaturan[i][0]] = data.pengaturan[i][1];
+                }
+            }
+
+            document.getElementById('dash-jenis').innerText = data.totalBarang || 0;
+            document.getElementById('dash-minta').innerText = data.totalPermintaan || 0;
+            document.getElementById('dash-nilai').innerText = formatRp(data.totalNilaiAset);
+
+            document.getElementById('info-sekolah').innerText = appData.pengaturan['Nama_Sekolah'] || '-';
+            document.getElementById('info-tahun').innerText = appData.pengaturan['Tahun_Anggaran'] || '-';
+            document.getElementById('info-kepsek').innerText = appData.pengaturan['Nama_Kepala_Sekolah'] || '-';
+            document.getElementById('info-pengurus').innerText = appData.pengaturan['Nama_Pengurus_Barang'] || '-';
+            document.getElementById('ui-school-name').innerText = appData.pengaturan['Nama_Sekolah'] || 'Si Cepat QR';
+
+            renderStokTable();
+            populateDropdownBarang();
+            fillPengaturanForm();
+
+        } catch (e) {
+            console.error(e);
+            alert("Gagal memuat data.");
+        }
+    }
+
+    function renderStokTable() {
+        const tbody = document.getElementById('stok-tbody');
+        const emptyMsg = document.getElementById('stok-kosong');
+        tbody.innerHTML = '';
+
+        if (appData.stok.length === 0) {
+            emptyMsg.classList.remove('hidden');
+        } else {
+            emptyMsg.classList.add('hidden');
+            appData.stok.forEach(item => {
+                const qty = parseFloat(item.Saldo_Qty) || 0;
+                const min = parseFloat(item.Stok_Minimum) || 0;
+                const isWarning = qty <= min;
+
+                const tr = document.createElement('tr');
+                tr.className = `hover:bg-blue-50 transition ${isWarning ? 'bg-red-50' : ''}`;
+                tr.innerHTML = `
+                    <td class="px-6 py-4">${item.Kode_Barang}</td>
+                    <td class="px-6 py-4 font-medium">${item.Nama_Barang} ${isWarning ? '<span class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800">Menipis</span>' : ''}</td>
+                    <td class="px-6 py-4">${item.Kategori}</td>
+                    <td class="px-6 py-4 text-center">${min}</td>
+                    <td class="px-6 py-4 text-center font-bold ${isWarning ? 'text-red-600' : 'text-blue-600'}">${qty} ${item.Satuan}</td>
+                    <td class="px-6 py-4 text-right">${formatRp(item.Harga_Rata2)}</td>
+                    <td class="px-6 py-4 text-right font-semibold">${formatRp(item.Saldo_Nilai)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+    }
+
+    function populateDropdownBarang() {
+        const select = document.getElementById('req-barang');
+        const warning = document.getElementById('stok-kosong-warning');
+        const submitBtn = document.getElementById('btn-permintaan');
+        const markerOpt = select.querySelector('option[value="__BELUM_TERSEDIA__"]');
+
+        select.innerHTML = '<option value="">Pilih Barang</option>';
+
+        const markerOption = document.createElement('option');
+        markerOption.value = '__BELUM_TERSEDIA__';
+        markerOption.disabled = true;
+        markerOption.className = 'text-gray-400 italic';
+        markerOption.textContent = 'Barang Belum Tersedia';
+        select.appendChild(markerOption);
+
+        if (appData.stok.length === 0) {
+            warning.classList.remove('hidden');
+            submitBtn.disabled = true;
+            markerOption.style.display = '';
+        } else {
+            warning.classList.add('hidden');
+            submitBtn.disabled = false;
+            markerOption.style.display = 'none';
+            appData.stok.forEach(item => {
+                const qty = parseFloat(item.Saldo_Qty) || 0;
+                let opt = document.createElement('option');
+                opt.value = item.Nama_Barang;
+                opt.textContent = `${item.Nama_Barang} (Stok: ${qty} ${item.Satuan})`;
+                select.appendChild(opt);
+            });
+        }
+    }
+
+    function autoFillSatuan(prefix) {
+        if (prefix === 'req') {
+            const val = document.getElementById('req-barang').value;
+            const item = appData.stok.find(i => i.Nama_Barang === val);
+            document.getElementById('req-satuan').value = item ? item.Satuan : '';
+        }
+    }
+
+    function autoFillNamaBarang() {
+        const val = document.getElementById('in-kode').value.toUpperCase();
+        const item = appData.stok.find(i => i.Kode_Barang === val);
+        if (item) {
+            document.getElementById('in-nama').value = item.Nama_Barang;
+        }
+    }
+
+    function calcTotalNilai() {
+        const qty = parseFloat(document.getElementById('in-qty').value) || 0;
+        const hrg = parseFloat(document.getElementById('in-harga').value) || 0;
+        document.getElementById('in-total').value = formatRp(qty * hrg);
+    }
+
+    function fillPengaturanForm() {
+        document.getElementById('set-sekolah').value = appData.pengaturan['Nama_Sekolah'] || '';
+        document.getElementById('set-npsn').value = appData.pengaturan['NPSN'] || '';
+        document.getElementById('set-alamat').value = appData.pengaturan['Alamat'] || '';
+        document.getElementById('set-kepsek').value = appData.pengaturan['Nama_Kepala_Sekolah'] || '';
+        document.getElementById('set-pengurus').value = appData.pengaturan['Nama_Pengurus_Barang'] || '';
+        document.getElementById('set-tahun').value = appData.pengaturan['Tahun_Anggaran'] || '';
+    }
+
+    document.getElementById('formPermintaan').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (appData.stok.length === 0) {
+            alert('Belum ada barang dalam stok. Tidak dapat mengirim permintaan.');
+            return;
+        }
+        const data = {
+            jabatan: document.getElementById('req-jabatan').value,
+            namaGuru: document.getElementById('req-nama').value,
+            namaBarang: document.getElementById('req-barang').value,
+            qty: document.getElementById('req-qty').value,
+            satuan: document.getElementById('req-satuan').value,
+            keperluan: document.getElementById('req-keperluan').value,
+            buktiUrl: document.getElementById('req-bukti').value,
+            buktiFile: uploadedFileData ? {
+                name: uploadedFileData.name,
+                size: uploadedFileData.size,
+                type: uploadedFileData.type,
+                base64: uploadedFileData.base64
+            } : null
+        };
+
+        try {
+            await callBackend('simpanPermintaan', data);
+            showNotif('Permintaan berhasil dikirim!');
+            e.target.reset();
+            clearFilePreview();
+            document.getElementById('req-satuan').value = '';
+            document.getElementById('req-bukti').placeholder = 'https://... atau upload gambar';
+            refreshData();
+        } catch (err) {
+            alert("Gagal menyimpan data.");
+        }
+    });
+
+    document.getElementById('formPenerimaan').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const data = {
+            tanggal: document.getElementById('in-tanggal').value,
+            noDokumen: document.getElementById('in-dokumen').value,
+            sumber: document.getElementById('in-sumber').value,
+            kodeBarang: document.getElementById('in-kode').value.toUpperCase(),
+            namaBarang: document.getElementById('in-nama').value,
+            qty: document.getElementById('in-qty').value,
+            hargaSatuan: document.getElementById('in-harga').value,
+            keterangan: document.getElementById('in-keterangan').value
+        };
+
+        try {
+            await callBackend('simpanPenerimaan', data);
+            showNotif('Penerimaan berhasil dicatat!');
+            e.target.reset();
+            document.getElementById('in-tanggal').valueAsDate = new Date();
+            document.getElementById('in-total').value = '';
+            refreshData();
+        } catch (err) {
+            alert("Gagal menyimpan data.");
+        }
+    });
+
+    document.getElementById('formPengaturan').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const data = {
+            'Nama_Sekolah': document.getElementById('set-sekolah').value,
+            'NPSN': document.getElementById('set-npsn').value,
+            'Alamat': document.getElementById('set-alamat').value,
+            'Nama_Kepala_Sekolah': document.getElementById('set-kepsek').value,
+            'Nama_Pengurus_Barang': document.getElementById('set-pengurus').value,
+            'Tahun_Anggaran': document.getElementById('set-tahun').value
+        };
+
+        try {
+            await callBackend('simpanPengaturan', data);
+            showNotif('Pengaturan berhasil diperbarui!');
+            refreshData();
+        } catch (err) {
+            alert("Gagal menyimpan pengaturan.");
+        }
+    });
+
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.getElementById('tab-' + tabId).classList.add('active');
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.classList.remove('bg-blue-600', 'text-white');
+            btn.classList.add('text-slate-300', 'hover:bg-slate-800');
+        });
+        const activeBtn = document.getElementById('nav-' + tabId);
+        activeBtn.classList.remove('text-slate-300', 'hover:bg-slate-800');
+        activeBtn.classList.add('bg-blue-600', 'text-white');
+    }
+
+    function showLoading(show) {
+        const overlay = document.getElementById('loadingOverlay');
+        if (show) {
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+        } else {
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+    }
+
+    function showNotif(msg) {
+        const notif = document.getElementById('notification');
+        document.getElementById('notifMsg').innerText = msg;
+        notif.classList.remove('hidden');
+        setTimeout(() => notif.classList.add('hidden'), 3000);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        checkAutoLogin();
+
+        const newNameInput = document.getElementById('newNameInput');
+        if (newNameInput) {
+            newNameInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addNameToList();
+                }
+            });
+        }
+
+        const modalOverlay = document.getElementById('nameManageModal');
+        if (modalOverlay) {
+            modalOverlay.addEventListener('click', function(e) {
+                if (e.target === modalOverlay) {
+                    closeNameModal();
+                }
+            });
+        }
+
+        populateNameDropdown();
+    });
+</script>
+</body>
+</html>
